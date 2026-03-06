@@ -13,6 +13,7 @@
     <form id="note-form" class="note-form">
       <input id="title" type="text" placeholder="Note title" required />
       <textarea id="content" rows="4" placeholder="Write your note..." required></textarea>
+      <input id="category" type="text" placeholder="Category (optional)" />
       <button type="submit" id="submit-btn">Add note</button>
       <button type="button" id="cancel-btn" class="hidden">Cancel edit</button>
     </form>
@@ -25,6 +26,9 @@
           <option value="all">All notes</option>
           <option value="true">Pinned only</option>
           <option value="false">Unpinned only</option>
+        </select>
+        <select id="category-filter" aria-label="Filter notes by category">
+          <option value="">All categories</option>
         </select>
       </div>
       <p id="error-message" class="error-message hidden" role="alert"></p>

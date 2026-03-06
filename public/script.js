@@ -1,8 +1,10 @@
 const form = document.getElementById('note-form');
 const titleInput = document.getElementById('title');
 const contentInput = document.getElementById('content');
+const categoryInput = document.getElementById('category');
 const searchInput = document.getElementById('search');
 const pinnedFilterInput = document.getElementById('pinned-filter');
+const categoryFilterInput = document.getElementById('category-filter');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
 const submitBtn = document.getElementById('submit-btn');
@@ -25,7 +27,7 @@ async function apiRequest(url, options) {
   return response;
 }
 
-async function fetchNotes(query = '', pinned = 'all') {
+async function fetchNotes(query = '', pinned = 'all', category = '') {
   const params = new URLSearchParams();
   if (query) {
     params.set('query', query);
@@ -33,6 +35,10 @@ async function fetchNotes(query = '', pinned = 'all') {
 
   if (pinned === 'true' || pinned === 'false') {
     params.set('pinned', pinned);
+  }
+
+  if (category) {
+    params.set('category', category);
   }
 
   const path = params.toString() ? `/api/notes?${params}` : '/api/notes';
@@ -51,9 +57,13 @@ function setError(message = '') {
   errorMessage.classList.remove('hidden');
 }
 
-function getEmptyState(query = '', pinned = 'all') {
+function getEmptyState(query = '', pinned = 'all', category = '') {
   if (query) {
     return 'No notes match your search.';
+  }
+
+  if (category) {
+    return `No notes in "${category}" category.`;
   }
 
   if (pinned === 'true') {
@@ -67,11 +77,11 @@ function getEmptyState(query = '', pinned = 'all') {
   return 'No notes yet.';
 }
 
-function renderNotes(notes, query = '', pinned = 'all') {
+function renderNotes(notes, query = '', pinned = 'all', category = '') {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = `<li>${getEmptyState(query, pinned)}</li>`;
+    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category)}</li>`;
     return;
   }
 
@@ -87,8 +97,9 @@ function renderNotes(notes, query = '', pinned = 'all') {
     .forEach((note) => {
       const li = document.createElement('li');
       li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}`;
+      const categoryLabel = note.category ? `<span class="category-badge">${note.category}</span>` : '';
       li.innerHTML = `
-        <h3>${note.title}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}</h3>
+        <h3>${note.title}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
         <p>${note.content}</p>
         <small>Updated: ${new Date(note.updatedAt).toLocaleString()}</small>
         <div class="note-actions">
@@ -101,12 +112,43 @@ function renderNotes(notes, query = '', pinned = 'all') {
     });
 }
 
+function renderCategoryFilterOptions(notes) {
+  const categories = Array.from(
+    new Set(
+      notes
+        .map((note) => (note.category || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const currentValue = categoryFilterInput.value;
+  categoryFilterInput.innerHTML = '<option value="">All categories</option>';
+
+  categories.forEach((category) => {
+    const option = document.createElement('option');
+    option.value = category;
+    option.textContent = category;
+    categoryFilterInput.appendChild(option);
+  });
+
+  if (categories.includes(currentValue)) {
+    categoryFilterInput.value = currentValue;
+  } else {
+    categoryFilterInput.value = '';
+  }
+}
+
 async function loadNotes() {
   try {
     const query = searchInput.value.trim();
     const pinned = pinnedFilterInput.value;
-    const notes = await fetchNotes(query, pinned);
-    renderNotes(notes, query, pinned);
+    const category = categoryFilterInput.value.trim();
+    const [allNotes, notes] = await Promise.all([
+      fetchNotes(),
+      fetchNotes(query, pinned, category)
+    ]);
+    renderCategoryFilterOptions(allNotes);
+    renderNotes(notes, query, pinned, category);
     setError();
   } catch (error) {
     setError(error.message || 'Failed to load notes');
@@ -118,7 +160,8 @@ form.addEventListener('submit', async (event) => {
 
   const payload = {
     title: titleInput.value.trim(),
-    content: contentInput.value.trim()
+    content: contentInput.value.trim(),
+    category: categoryInput.value.trim()
   };
 
   if (!payload.title || !payload.content) {
@@ -177,7 +220,7 @@ notesList.addEventListener('click', async (event) => {
     }
 
     if (action === 'edit') {
-      const notes = await fetchNotes(searchInput.value.trim(), pinnedFilterInput.value);
+      const notes = await fetchNotes(searchInput.value.trim(), pinnedFilterInput.value, categoryFilterInput.value.trim());
       const note = notes.find((item) => item.id === id);
       if (!note) {
         return;
@@ -186,6 +229,7 @@ notesList.addEventListener('click', async (event) => {
       editingId = note.id;
       titleInput.value = note.title;
       contentInput.value = note.content;
+      categoryInput.value = note.category || '';
       submitBtn.textContent = 'Save changes';
       cancelBtn.classList.remove('hidden');
     }
@@ -203,6 +247,10 @@ searchInput.addEventListener('input', () => {
 });
 
 pinnedFilterInput.addEventListener('change', () => {
+  loadNotes();
+});
+
+categoryFilterInput.addEventListener('change', () => {
   loadNotes();
 });
 

@@ -22,11 +22,16 @@ function createId() {
   return Date.now();
 }
 
+function normalizeCategory(value) {
+  return (value || '').toString().trim();
+}
+
 app.get('/api/notes', async (req, res) => {
   try {
     const notes = await readNotes();
     const query = (req.query.query || '').toString().trim().toLowerCase();
     const pinned = (req.query.pinned || '').toString().trim().toLowerCase();
+    const category = normalizeCategory(req.query.category).toLowerCase();
 
     let filteredNotes = notes;
 
@@ -46,6 +51,12 @@ app.get('/api/notes', async (req, res) => {
       filteredNotes = filteredNotes.filter((note) => note.pinned !== true);
     }
 
+    if (category) {
+      filteredNotes = filteredNotes.filter(
+        (note) => normalizeCategory(note.category).toLowerCase() === category
+      );
+    }
+
     return res.json(filteredNotes);
   } catch (error) {
     return res.status(500).json({ message: 'Failed to read notes' });
@@ -54,7 +65,7 @@ app.get('/api/notes', async (req, res) => {
 
 app.post('/api/notes', async (req, res) => {
   try {
-    const { title, content } = req.body;
+    const { title, content, category } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -64,8 +75,9 @@ app.post('/api/notes', async (req, res) => {
     const now = new Date().toISOString();
     const newNote = {
       id: createId(),
-      title,
-      content,
+      title: title.trim(),
+      content: content.trim(),
+      category: normalizeCategory(category),
       pinned: false,
       createdAt: now,
       updatedAt: now
@@ -82,7 +94,7 @@ app.post('/api/notes', async (req, res) => {
 app.put('/api/notes/:id', async (req, res) => {
   try {
     const noteId = Number(req.params.id);
-    const { title, content } = req.body;
+    const { title, content, category } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -97,8 +109,9 @@ app.put('/api/notes/:id', async (req, res) => {
 
     notes[index] = {
       ...notes[index],
-      title,
-      content,
+      title: title.trim(),
+      content: content.trim(),
+      category: normalizeCategory(category),
       updatedAt: new Date().toISOString()
     };
 
