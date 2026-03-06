@@ -9,6 +9,8 @@ Node.js + Express full stack notes app with CRUD operations and persistent stora
 - Update notes
 - Delete notes
 - Search notes by title/content
+- Pin and unpin important notes
+- Filter notes by pinned state
 - Persistent storage via JSON file
 
 ## Tech Stack
@@ -30,8 +32,10 @@ Server runs at `http://localhost:3000`.
 
 - `GET /api/notes`
 - `GET /api/notes?query=keyword`
+- `GET /api/notes?pinned=true|false`
 - `POST /api/notes`
 - `PUT /api/notes/:id`
+- `PATCH /api/notes/:id/pin`
 - `DELETE /api/notes/:id`
 
 ## Deployment

@@ -19,7 +19,14 @@
 
     <section>
       <h2>Saved Notes</h2>
-      <input id="search" type="search" placeholder="Search notes by title or content" />
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search notes by title or content" />
+        <select id="pinned-filter" aria-label="Filter notes by pinned state">
+          <option value="all">All notes</option>
+          <option value="true">Pinned only</option>
+          <option value="false">Unpinned only</option>
+        </select>
+      </div>
       <p id="error-message" class="error-message hidden" role="alert"></p>
       <ul id="notes-list" class="notes-list"></ul>
     </section>

@@ -2,6 +2,7 @@ const form = document.getElementById('note-form');
 const titleInput = document.getElementById('title');
 const contentInput = document.getElementById('content');
 const searchInput = document.getElementById('search');
+const pinnedFilterInput = document.getElementById('pinned-filter');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
 const submitBtn = document.getElementById('submit-btn');
@@ -24,10 +25,14 @@ async function apiRequest(url, options) {
   return response;
 }
 
-async function fetchNotes(query = '') {
+async function fetchNotes(query = '', pinned = 'all') {
   const params = new URLSearchParams();
   if (query) {
     params.set('query', query);
+  }
+
+  if (pinned === 'true' || pinned === 'false') {
+    params.set('pinned', pinned);
   }
 
   const path = params.toString() ? `/api/notes?${params}` : '/api/notes';
@@ -46,28 +51,50 @@ function setError(message = '') {
   errorMessage.classList.remove('hidden');
 }
 
-function renderNotes(notes, query = '') {
+function getEmptyState(query = '', pinned = 'all') {
+  if (query) {
+    return 'No notes match your search.';
+  }
+
+  if (pinned === 'true') {
+    return 'No pinned notes yet.';
+  }
+
+  if (pinned === 'false') {
+    return 'No unpinned notes yet.';
+  }
+
+  return 'No notes yet.';
+}
+
+function renderNotes(notes, query = '', pinned = 'all') {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = query
-      ? '<li>No notes match your search.</li>'
-      : '<li>No notes yet.</li>';
+    notesList.innerHTML = `<li>${getEmptyState(query, pinned)}</li>`;
     return;
   }
 
   notes
-    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .sort((a, b) => {
+      const aPinned = a.pinned === true ? 1 : 0;
+      const bPinned = b.pinned === true ? 1 : 0;
+      if (bPinned !== aPinned) {
+        return bPinned - aPinned;
+      }
+      return new Date(b.updatedAt) - new Date(a.updatedAt);
+    })
     .forEach((note) => {
       const li = document.createElement('li');
-      li.className = 'note-item';
+      li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}`;
       li.innerHTML = `
-        <h3>${note.title}</h3>
+        <h3>${note.title}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}</h3>
         <p>${note.content}</p>
         <small>Updated: ${new Date(note.updatedAt).toLocaleString()}</small>
         <div class="note-actions">
-          <button data-action="edit" data-id="${note.id}">Edit</button>
-          <button data-action="delete" data-id="${note.id}">Delete</button>
+          <button data-action="toggle-pin" data-id="${note.id}" class="pin-btn">${note.pinned ? 'Unpin' : 'Pin'}</button>
+          <button data-action="edit" data-id="${note.id}" class="edit-btn">Edit</button>
+          <button data-action="delete" data-id="${note.id}" class="delete-btn">Delete</button>
         </div>
       `;
       notesList.appendChild(li);
@@ -77,8 +104,9 @@ function renderNotes(notes, query = '') {
 async function loadNotes() {
   try {
     const query = searchInput.value.trim();
-    const notes = await fetchNotes(query);
-    renderNotes(notes, query);
+    const pinned = pinnedFilterInput.value;
+    const notes = await fetchNotes(query, pinned);
+    renderNotes(notes, query, pinned);
     setError();
   } catch (error) {
     setError(error.message || 'Failed to load notes');
@@ -138,10 +166,18 @@ notesList.addEventListener('click', async (event) => {
       await apiRequest(`/api/notes/${id}`, { method: 'DELETE' });
       await loadNotes();
       setError();
+      return;
+    }
+
+    if (action === 'toggle-pin') {
+      await apiRequest(`/api/notes/${id}/pin`, { method: 'PATCH' });
+      await loadNotes();
+      setError();
+      return;
     }
 
     if (action === 'edit') {
-      const notes = await fetchNotes(searchInput.value.trim());
+      const notes = await fetchNotes(searchInput.value.trim(), pinnedFilterInput.value);
       const note = notes.find((item) => item.id === id);
       if (!note) {
         return;
@@ -164,6 +200,10 @@ searchInput.addEventListener('input', () => {
   searchTimeout = setTimeout(() => {
     loadNotes();
   }, 200);
+});
+
+pinnedFilterInput.addEventListener('change', () => {
+  loadNotes();
 });
 
 function resetForm() {
