@@ -41,6 +41,10 @@ button {
   border: 1px solid #c9d1dc;
 }
 
+#search {
+  margin-bottom: 12px;
+}
+
 button {
   border: none;
   color: #fff;
@@ -82,4 +86,13 @@ button:hover {
 
 .hidden {
   display: none;
+}
+
+.error-message {
+  margin: 0 0 12px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #f3c4c4;
+  background: #fff3f3;
+  color: var(--danger);
 }

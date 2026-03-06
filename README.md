@@ -8,6 +8,7 @@ Node.js + Express full stack notes app with CRUD operations and persistent stora
 - Read notes
 - Update notes
 - Delete notes
+- Search notes by title/content
 - Persistent storage via JSON file
 
 ## Tech Stack
@@ -28,6 +29,7 @@ Server runs at `http://localhost:3000`.
 ## API Endpoints
 
 - `GET /api/notes`
+- `GET /api/notes?query=keyword`
 - `POST /api/notes`
 - `PUT /api/notes/:id`
 - `DELETE /api/notes/:id`
