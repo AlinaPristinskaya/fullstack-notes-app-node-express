@@ -1,0 +1,85 @@
+:root {
+  --bg: #f4f7fb;
+  --card: #ffffff;
+  --text: #202124;
+  --accent: #0a66c2;
+  --danger: #c62828;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Verdana, Geneva, Tahoma, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app {
+  max-width: 760px;
+  margin: 40px auto;
+  background: var(--card);
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.note-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+input,
+textarea,
+button {
+  font: inherit;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #c9d1dc;
+}
+
+button {
+  border: none;
+  color: #fff;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.92;
+}
+
+#cancel-btn {
+  background: #6b7280;
+}
+
+.notes-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.note-item {
+  border: 1px solid #dce3ec;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.note-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note-actions button:last-child {
+  background: var(--danger);
+}
+
+.hidden {
+  display: none;
+}
