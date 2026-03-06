@@ -22,12 +22,24 @@ function createId() {
   return Date.now();
 }
 
-app.get('/api/notes', async (_req, res) => {
+app.get('/api/notes', async (req, res) => {
   try {
     const notes = await readNotes();
-    res.json(notes);
+    const query = (req.query.query || '').toString().trim().toLowerCase();
+
+    if (!query) {
+      return res.json(notes);
+    }
+
+    const filteredNotes = notes.filter((note) => {
+      const title = (note.title || '').toLowerCase();
+      const content = (note.content || '').toLowerCase();
+      return title.includes(query) || content.includes(query);
+    });
+
+    return res.json(filteredNotes);
   } catch (error) {
-    res.status(500).json({ message: 'Failed to read notes' });
+    return res.status(500).json({ message: 'Failed to read notes' });
   }
 });
 

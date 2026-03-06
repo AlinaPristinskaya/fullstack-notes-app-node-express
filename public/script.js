@@ -1,22 +1,58 @@
 const form = document.getElementById('note-form');
 const titleInput = document.getElementById('title');
 const contentInput = document.getElementById('content');
+const searchInput = document.getElementById('search');
+const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
 const submitBtn = document.getElementById('submit-btn');
 const cancelBtn = document.getElementById('cancel-btn');
 
 let editingId = null;
 
-async function fetchNotes() {
-  const response = await fetch('/api/notes');
+async function apiRequest(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    let message = 'Request failed';
+    try {
+      const body = await response.json();
+      message = body.message || message;
+    } catch (_error) {
+      // Keep fallback message when response is not JSON.
+    }
+    throw new Error(message);
+  }
+  return response;
+}
+
+async function fetchNotes(query = '') {
+  const params = new URLSearchParams();
+  if (query) {
+    params.set('query', query);
+  }
+
+  const path = params.toString() ? `/api/notes?${params}` : '/api/notes';
+  const response = await apiRequest(path);
   return response.json();
 }
 
-function renderNotes(notes) {
+function setError(message = '') {
+  if (!message) {
+    errorMessage.classList.add('hidden');
+    errorMessage.textContent = '';
+    return;
+  }
+
+  errorMessage.textContent = message;
+  errorMessage.classList.remove('hidden');
+}
+
+function renderNotes(notes, query = '') {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = '<li>No notes yet.</li>';
+    notesList.innerHTML = query
+      ? '<li>No notes match your search.</li>'
+      : '<li>No notes yet.</li>';
     return;
   }
 
@@ -39,8 +75,14 @@ function renderNotes(notes) {
 }
 
 async function loadNotes() {
-  const notes = await fetchNotes();
-  renderNotes(notes);
+  try {
+    const query = searchInput.value.trim();
+    const notes = await fetchNotes(query);
+    renderNotes(notes, query);
+    setError();
+  } catch (error) {
+    setError(error.message || 'Failed to load notes');
+  }
 }
 
 form.addEventListener('submit', async (event) => {
@@ -55,22 +97,27 @@ form.addEventListener('submit', async (event) => {
     return;
   }
 
-  if (editingId) {
-    await fetch(`/api/notes/${editingId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  } else {
-    await fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  }
+  try {
+    if (editingId) {
+      await apiRequest(`/api/notes/${editingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await apiRequest('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    }
 
-  resetForm();
-  loadNotes();
+    resetForm();
+    await loadNotes();
+    setError();
+  } catch (error) {
+    setError(error.message || 'Failed to save note');
+  }
 });
 
 cancelBtn.addEventListener('click', () => {
@@ -86,24 +133,37 @@ notesList.addEventListener('click', async (event) => {
   const action = button.dataset.action;
   const id = Number(button.dataset.id);
 
-  if (action === 'delete') {
-    await fetch(`/api/notes/${id}`, { method: 'DELETE' });
-    loadNotes();
-  }
-
-  if (action === 'edit') {
-    const notes = await fetchNotes();
-    const note = notes.find((item) => item.id === id);
-    if (!note) {
-      return;
+  try {
+    if (action === 'delete') {
+      await apiRequest(`/api/notes/${id}`, { method: 'DELETE' });
+      await loadNotes();
+      setError();
     }
 
-    editingId = note.id;
-    titleInput.value = note.title;
-    contentInput.value = note.content;
-    submitBtn.textContent = 'Save changes';
-    cancelBtn.classList.remove('hidden');
+    if (action === 'edit') {
+      const notes = await fetchNotes(searchInput.value.trim());
+      const note = notes.find((item) => item.id === id);
+      if (!note) {
+        return;
+      }
+
+      editingId = note.id;
+      titleInput.value = note.title;
+      contentInput.value = note.content;
+      submitBtn.textContent = 'Save changes';
+      cancelBtn.classList.remove('hidden');
+    }
+  } catch (error) {
+    setError(error.message || 'Failed to update notes');
   }
+});
+
+let searchTimeout;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    loadNotes();
+  }, 200);
 });
 
 function resetForm() {
