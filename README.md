@@ -17,7 +17,10 @@ Node.js + Express full stack notes app with CRUD operations and persistent stora
 - Filter notes by tag
 - Set note priority (high/medium/low)
 - Filter notes by priority
+- Mark notes as active/completed
+- Filter notes by status
 - Sort notes (updated, created, title, priority)
+- Sort notes by status (completed first)
 - Persistent storage via JSON file
 
 ## Tech Stack
@@ -43,10 +46,12 @@ Server runs at `http://localhost:3000`.
 - `GET /api/notes?category=Work`
 - `GET /api/notes?tag=urgent`
 - `GET /api/notes?priority=high|medium|low`
-- `GET /api/notes?sort=updated_desc|updated_asc|created_desc|created_asc|priority_desc|title_asc|title_desc`
+- `GET /api/notes?status=active|completed`
+- `GET /api/notes?sort=updated_desc|updated_asc|created_desc|created_asc|priority_desc|status_desc|title_asc|title_desc`
 - `POST /api/notes`
 - `PUT /api/notes/:id`
 - `PATCH /api/notes/:id/pin`
+- `PATCH /api/notes/:id/status`
 - `DELETE /api/notes/:id`
 
 ## Deployment

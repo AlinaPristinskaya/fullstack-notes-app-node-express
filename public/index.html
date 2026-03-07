@@ -45,12 +45,18 @@
           <option value="medium">Medium priority</option>
           <option value="low">Low priority</option>
         </select>
+        <select id="status-filter" aria-label="Filter notes by completion status">
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+        </select>
         <select id="sort" aria-label="Sort notes">
           <option value="updated_desc" selected>Recently updated</option>
           <option value="updated_asc">Least recently updated</option>
           <option value="created_desc">Newest created</option>
           <option value="created_asc">Oldest created</option>
           <option value="priority_desc">Priority high to low</option>
+          <option value="status_desc">Completed first</option>
           <option value="title_asc">Title A to Z</option>
           <option value="title_desc">Title Z to A</option>
         </select>

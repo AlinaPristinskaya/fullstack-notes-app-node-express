@@ -45,6 +45,14 @@ function normalizePriority(value) {
   return 'medium';
 }
 
+function normalizeStatus(value) {
+  const normalized = (value || '').toString().trim().toLowerCase();
+  if (normalized === 'completed') {
+    return 'completed';
+  }
+  return 'active';
+}
+
 function getPriorityRank(priority) {
   if (priority === 'high') {
     return 3;
@@ -66,7 +74,8 @@ function normalizeSort(value) {
     'created_asc',
     'title_asc',
     'title_desc',
-    'priority_desc'
+    'priority_desc',
+    'status_desc'
   ]);
 
   if (supported.has(normalized)) {
@@ -84,8 +93,10 @@ app.get('/api/notes', async (req, res) => {
     const category = normalizeCategory(req.query.category).toLowerCase();
     const tag = (req.query.tag || '').toString().trim().toLowerCase();
     const priority = normalizePriority(req.query.priority);
+    const status = normalizeStatus(req.query.status);
     const sort = normalizeSort(req.query.sort);
     const hasPriorityFilter = req.query.priority !== undefined;
+    const hasStatusFilter = req.query.status !== undefined;
 
     let filteredNotes = notes;
 
@@ -123,6 +134,12 @@ app.get('/api/notes', async (req, res) => {
       );
     }
 
+    if (hasStatusFilter) {
+      filteredNotes = filteredNotes.filter(
+        (note) => normalizeStatus(note.status) === status
+      );
+    }
+
     filteredNotes = [...filteredNotes].sort((a, b) => {
       if (sort === 'updated_asc') {
         return new Date(a.updatedAt) - new Date(b.updatedAt);
@@ -152,6 +169,14 @@ app.get('/api/notes', async (req, res) => {
         }
       }
 
+      if (sort === 'status_desc') {
+        const statusDiff =
+          (normalizeStatus(b.status) === 'completed') - (normalizeStatus(a.status) === 'completed');
+        if (statusDiff !== 0) {
+          return statusDiff;
+        }
+      }
+
       return new Date(b.updatedAt) - new Date(a.updatedAt);
     });
 
@@ -178,6 +203,7 @@ app.post('/api/notes', async (req, res) => {
       category: normalizeCategory(category),
       tags: normalizeTags(tags),
       priority: normalizePriority(priority),
+      status: 'active',
       pinned: false,
       createdAt: now,
       updatedAt: now
@@ -244,6 +270,33 @@ app.patch('/api/notes/:id/pin', async (req, res) => {
     return res.json(notes[index]);
   } catch (error) {
     return res.status(500).json({ message: 'Failed to pin note' });
+  }
+});
+
+app.patch('/api/notes/:id/status', async (req, res) => {
+  try {
+    const noteId = Number(req.params.id);
+    const notes = await readNotes();
+    const index = notes.findIndex((note) => note.id === noteId);
+
+    if (index === -1) {
+      return res.status(404).json({ message: 'Note not found' });
+    }
+
+    const nextStatus = normalizeStatus(notes[index].status) === 'completed'
+      ? 'active'
+      : 'completed';
+
+    notes[index] = {
+      ...notes[index],
+      status: nextStatus,
+      updatedAt: new Date().toISOString()
+    };
+
+    await writeNotes(notes);
+    return res.json(notes[index]);
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to update note status' });
   }
 });
 

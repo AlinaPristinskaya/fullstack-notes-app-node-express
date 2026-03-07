@@ -9,6 +9,7 @@ const pinnedFilterInput = document.getElementById('pinned-filter');
 const categoryFilterInput = document.getElementById('category-filter');
 const tagFilterInput = document.getElementById('tag-filter');
 const priorityFilterInput = document.getElementById('priority-filter');
+const statusFilterInput = document.getElementById('status-filter');
 const sortInput = document.getElementById('sort');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
@@ -32,7 +33,15 @@ async function apiRequest(url, options) {
   return response;
 }
 
-async function fetchNotes(query = '', pinned = 'all', category = '', tag = '', priority = '', sort = '') {
+async function fetchNotes(
+  query = '',
+  pinned = 'all',
+  category = '',
+  tag = '',
+  priority = '',
+  status = '',
+  sort = ''
+) {
   const params = new URLSearchParams();
   if (query) {
     params.set('query', query);
@@ -52,6 +61,10 @@ async function fetchNotes(query = '', pinned = 'all', category = '', tag = '', p
 
   if (priority) {
     params.set('priority', priority);
+  }
+
+  if (status) {
+    params.set('status', status);
   }
 
   if (sort) {
@@ -74,7 +87,7 @@ function setError(message = '') {
   errorMessage.classList.remove('hidden');
 }
 
-function getEmptyState(query = '', pinned = 'all', category = '', tag = '', priority = '') {
+function getEmptyState(query = '', pinned = 'all', category = '', tag = '', priority = '', status = '') {
   if (query) {
     return 'No notes match your search.';
   }
@@ -99,32 +112,41 @@ function getEmptyState(query = '', pinned = 'all', category = '', tag = '', prio
     return `No ${priority} priority notes found.`;
   }
 
+  if (status) {
+    return `No ${status} notes found.`;
+  }
+
   return 'No notes yet.';
 }
 
-function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '', priority = '') {
+function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '', priority = '', status = '') {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority)}</li>`;
+    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority, status)}</li>`;
     return;
   }
 
   notes.forEach((note) => {
+      const noteStatus = note.status === 'completed' ? 'completed' : 'active';
       const li = document.createElement('li');
-      li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}`;
+      li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}${noteStatus === 'completed' ? ' note-item-completed' : ''}`;
       const categoryLabel = note.category ? `<span class="category-badge">${note.category}</span>` : '';
       const priorityClass = `priority-${(note.priority || 'medium').toLowerCase()}`;
       const priorityLabel = `<span class="priority-badge ${priorityClass}">${(note.priority || 'medium').toUpperCase()}</span>`;
+      const statusLabel = noteStatus === 'completed'
+        ? '<span class="status-badge status-completed">Completed</span>'
+        : '<span class="status-badge status-active">Active</span>';
       const tagBadges = (note.tags || [])
         .map((item) => `<span class="tag-badge">#${item}</span>`)
         .join('');
       li.innerHTML = `
-        <h3>${note.title}${priorityLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
+        <h3>${note.title}${priorityLabel}${statusLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
         ${tagBadges ? `<div class="tag-list">${tagBadges}</div>` : ''}
         <p>${note.content}</p>
         <small>Updated: ${new Date(note.updatedAt).toLocaleString()}</small>
         <div class="note-actions">
+          <button data-action="toggle-status" data-id="${note.id}" class="status-btn">${noteStatus === 'completed' ? 'Reopen' : 'Complete'}</button>
           <button data-action="toggle-pin" data-id="${note.id}" class="pin-btn">${note.pinned ? 'Unpin' : 'Pin'}</button>
           <button data-action="edit" data-id="${note.id}" class="edit-btn">Edit</button>
           <button data-action="delete" data-id="${note.id}" class="delete-btn">Delete</button>
@@ -193,14 +215,15 @@ async function loadNotes() {
     const category = categoryFilterInput.value.trim();
     const tag = tagFilterInput.value.trim();
     const priority = priorityFilterInput.value.trim();
+    const status = statusFilterInput.value.trim();
     const sort = sortInput.value;
     const [allNotes, notes] = await Promise.all([
       fetchNotes(),
-      fetchNotes(query, pinned, category, tag, priority, sort)
+      fetchNotes(query, pinned, category, tag, priority, status, sort)
     ]);
     renderCategoryFilterOptions(allNotes);
     renderTagFilterOptions(allNotes);
-    renderNotes(notes, query, pinned, category, tag, priority);
+    renderNotes(notes, query, pinned, category, tag, priority, status);
     setError();
   } catch (error) {
     setError(error.message || 'Failed to load notes');
@@ -273,6 +296,13 @@ notesList.addEventListener('click', async (event) => {
       return;
     }
 
+    if (action === 'toggle-status') {
+      await apiRequest(`/api/notes/${id}/status`, { method: 'PATCH' });
+      await loadNotes();
+      setError();
+      return;
+    }
+
     if (action === 'edit') {
       const notes = await fetchNotes(
         searchInput.value.trim(),
@@ -280,6 +310,7 @@ notesList.addEventListener('click', async (event) => {
         categoryFilterInput.value.trim(),
         tagFilterInput.value.trim(),
         priorityFilterInput.value.trim(),
+        statusFilterInput.value.trim(),
         sortInput.value
       );
       const note = notes.find((item) => item.id === id);
@@ -322,6 +353,10 @@ tagFilterInput.addEventListener('change', () => {
 });
 
 priorityFilterInput.addEventListener('change', () => {
+  loadNotes();
+});
+
+statusFilterInput.addEventListener('change', () => {
   loadNotes();
 });
 
