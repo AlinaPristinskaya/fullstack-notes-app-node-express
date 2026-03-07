@@ -9,6 +9,7 @@ const pinnedFilterInput = document.getElementById('pinned-filter');
 const categoryFilterInput = document.getElementById('category-filter');
 const tagFilterInput = document.getElementById('tag-filter');
 const priorityFilterInput = document.getElementById('priority-filter');
+const sortInput = document.getElementById('sort');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
 const submitBtn = document.getElementById('submit-btn');
@@ -31,19 +32,7 @@ async function apiRequest(url, options) {
   return response;
 }
 
-function getPriorityRank(priority) {
-  if (priority === 'high') {
-    return 3;
-  }
-
-  if (priority === 'medium') {
-    return 2;
-  }
-
-  return 1;
-}
-
-async function fetchNotes(query = '', pinned = 'all', category = '', tag = '', priority = '') {
+async function fetchNotes(query = '', pinned = 'all', category = '', tag = '', priority = '', sort = '') {
   const params = new URLSearchParams();
   if (query) {
     params.set('query', query);
@@ -63,6 +52,10 @@ async function fetchNotes(query = '', pinned = 'all', category = '', tag = '', p
 
   if (priority) {
     params.set('priority', priority);
+  }
+
+  if (sort) {
+    params.set('sort', sort);
   }
 
   const path = params.toString() ? `/api/notes?${params}` : '/api/notes';
@@ -117,20 +110,7 @@ function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '',
     return;
   }
 
-  notes
-    .sort((a, b) => {
-      const aPinned = a.pinned === true ? 1 : 0;
-      const bPinned = b.pinned === true ? 1 : 0;
-      if (bPinned !== aPinned) {
-        return bPinned - aPinned;
-      }
-      const priorityDiff = getPriorityRank(b.priority) - getPriorityRank(a.priority);
-      if (priorityDiff !== 0) {
-        return priorityDiff;
-      }
-      return new Date(b.updatedAt) - new Date(a.updatedAt);
-    })
-    .forEach((note) => {
+  notes.forEach((note) => {
       const li = document.createElement('li');
       li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}`;
       const categoryLabel = note.category ? `<span class="category-badge">${note.category}</span>` : '';
@@ -213,9 +193,10 @@ async function loadNotes() {
     const category = categoryFilterInput.value.trim();
     const tag = tagFilterInput.value.trim();
     const priority = priorityFilterInput.value.trim();
+    const sort = sortInput.value;
     const [allNotes, notes] = await Promise.all([
       fetchNotes(),
-      fetchNotes(query, pinned, category, tag, priority)
+      fetchNotes(query, pinned, category, tag, priority, sort)
     ]);
     renderCategoryFilterOptions(allNotes);
     renderTagFilterOptions(allNotes);
@@ -298,7 +279,8 @@ notesList.addEventListener('click', async (event) => {
         pinnedFilterInput.value,
         categoryFilterInput.value.trim(),
         tagFilterInput.value.trim(),
-        priorityFilterInput.value.trim()
+        priorityFilterInput.value.trim(),
+        sortInput.value
       );
       const note = notes.find((item) => item.id === id);
       if (!note) {
@@ -340,6 +322,10 @@ tagFilterInput.addEventListener('change', () => {
 });
 
 priorityFilterInput.addEventListener('change', () => {
+  loadNotes();
+});
+
+sortInput.addEventListener('change', () => {
   loadNotes();
 });
 

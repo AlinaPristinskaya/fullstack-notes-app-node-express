@@ -45,6 +45,37 @@ function normalizePriority(value) {
   return 'medium';
 }
 
+function getPriorityRank(priority) {
+  if (priority === 'high') {
+    return 3;
+  }
+
+  if (priority === 'medium') {
+    return 2;
+  }
+
+  return 1;
+}
+
+function normalizeSort(value) {
+  const normalized = (value || '').toString().trim().toLowerCase();
+  const supported = new Set([
+    'updated_desc',
+    'updated_asc',
+    'created_desc',
+    'created_asc',
+    'title_asc',
+    'title_desc',
+    'priority_desc'
+  ]);
+
+  if (supported.has(normalized)) {
+    return normalized;
+  }
+
+  return 'updated_desc';
+}
+
 app.get('/api/notes', async (req, res) => {
   try {
     const notes = await readNotes();
@@ -53,6 +84,7 @@ app.get('/api/notes', async (req, res) => {
     const category = normalizeCategory(req.query.category).toLowerCase();
     const tag = (req.query.tag || '').toString().trim().toLowerCase();
     const priority = normalizePriority(req.query.priority);
+    const sort = normalizeSort(req.query.sort);
     const hasPriorityFilter = req.query.priority !== undefined;
 
     let filteredNotes = notes;
@@ -90,6 +122,38 @@ app.get('/api/notes', async (req, res) => {
         (note) => normalizePriority(note.priority) === priority
       );
     }
+
+    filteredNotes = [...filteredNotes].sort((a, b) => {
+      if (sort === 'updated_asc') {
+        return new Date(a.updatedAt) - new Date(b.updatedAt);
+      }
+
+      if (sort === 'created_desc') {
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      }
+
+      if (sort === 'created_asc') {
+        return new Date(a.createdAt) - new Date(b.createdAt);
+      }
+
+      if (sort === 'title_asc') {
+        return (a.title || '').localeCompare(b.title || '');
+      }
+
+      if (sort === 'title_desc') {
+        return (b.title || '').localeCompare(a.title || '');
+      }
+
+      if (sort === 'priority_desc') {
+        const priorityDiff =
+          getPriorityRank(normalizePriority(b.priority)) - getPriorityRank(normalizePriority(a.priority));
+        if (priorityDiff !== 0) {
+          return priorityDiff;
+        }
+      }
+
+      return new Date(b.updatedAt) - new Date(a.updatedAt);
+    });
 
     return res.json(filteredNotes);
   } catch (error) {
