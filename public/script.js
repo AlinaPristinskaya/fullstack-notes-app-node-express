@@ -12,6 +12,7 @@ const tagFilterInput = document.getElementById('tag-filter');
 const priorityFilterInput = document.getElementById('priority-filter');
 const statusFilterInput = document.getElementById('status-filter');
 const dueFilterInput = document.getElementById('due-filter');
+const archivedFilterInput = document.getElementById('archived-filter');
 const sortInput = document.getElementById('sort');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
@@ -43,6 +44,7 @@ async function fetchNotes(
   priority = '',
   status = '',
   due = '',
+  archived = 'false',
   sort = ''
 ) {
   const params = new URLSearchParams();
@@ -74,6 +76,10 @@ async function fetchNotes(
     params.set('due', due);
   }
 
+  if (archived) {
+    params.set('archived', archived);
+  }
+
   if (sort) {
     params.set('sort', sort);
   }
@@ -94,7 +100,16 @@ function setError(message = '') {
   errorMessage.classList.remove('hidden');
 }
 
-function getEmptyState(query = '', pinned = 'all', category = '', tag = '', priority = '', status = '', due = '') {
+function getEmptyState(
+  query = '',
+  pinned = 'all',
+  category = '',
+  tag = '',
+  priority = '',
+  status = '',
+  due = '',
+  archived = 'false'
+) {
   if (query) {
     return 'No notes match your search.';
   }
@@ -139,6 +154,14 @@ function getEmptyState(query = '', pinned = 'all', category = '', tag = '', prio
     return 'No notes without due dates.';
   }
 
+  if (archived === 'true') {
+    return 'No archived notes found.';
+  }
+
+  if (archived === 'false') {
+    return 'No active notes found.';
+  }
+
   return 'No notes yet.';
 }
 
@@ -173,18 +196,29 @@ function getDueStateClass(value) {
   return 'due-upcoming';
 }
 
-function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '', priority = '', status = '', due = '') {
+function renderNotes(
+  notes,
+  query = '',
+  pinned = 'all',
+  category = '',
+  tag = '',
+  priority = '',
+  status = '',
+  due = '',
+  archived = 'false'
+) {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority, status, due)}</li>`;
+    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority, status, due, archived)}</li>`;
     return;
   }
 
   notes.forEach((note) => {
       const noteStatus = note.status === 'completed' ? 'completed' : 'active';
+      const noteArchived = note.archived === true;
       const li = document.createElement('li');
-      li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}${noteStatus === 'completed' ? ' note-item-completed' : ''}`;
+      li.className = `note-item${note.pinned ? ' note-item-pinned' : ''}${noteStatus === 'completed' ? ' note-item-completed' : ''}${noteArchived ? ' note-item-archived' : ''}`;
       const categoryLabel = note.category ? `<span class="category-badge">${note.category}</span>` : '';
       const priorityClass = `priority-${(note.priority || 'medium').toLowerCase()}`;
       const priorityLabel = `<span class="priority-badge ${priorityClass}">${(note.priority || 'medium').toUpperCase()}</span>`;
@@ -195,15 +229,19 @@ function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '',
       const dueLabel = note.dueDate
         ? `<span class="due-badge ${dueClass}">Due ${formatDueDate(note.dueDate)}</span>`
         : '';
+      const archivedLabel = noteArchived
+        ? '<span class="archived-badge">Archived</span>'
+        : '';
       const tagBadges = (note.tags || [])
         .map((item) => `<span class="tag-badge">#${item}</span>`)
         .join('');
       li.innerHTML = `
-        <h3>${note.title}${priorityLabel}${statusLabel}${dueLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
+        <h3>${note.title}${priorityLabel}${statusLabel}${dueLabel}${archivedLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
         ${tagBadges ? `<div class="tag-list">${tagBadges}</div>` : ''}
         <p>${note.content}</p>
         <small>Updated: ${new Date(note.updatedAt).toLocaleString()}</small>
         <div class="note-actions">
+          <button data-action="toggle-archive" data-id="${note.id}" class="archive-btn">${noteArchived ? 'Restore' : 'Archive'}</button>
           <button data-action="toggle-status" data-id="${note.id}" class="status-btn">${noteStatus === 'completed' ? 'Reopen' : 'Complete'}</button>
           <button data-action="toggle-pin" data-id="${note.id}" class="pin-btn">${note.pinned ? 'Unpin' : 'Pin'}</button>
           <button data-action="edit" data-id="${note.id}" class="edit-btn">Edit</button>
@@ -275,14 +313,15 @@ async function loadNotes() {
     const priority = priorityFilterInput.value.trim();
     const status = statusFilterInput.value.trim();
     const due = dueFilterInput.value.trim();
+    const archived = archivedFilterInput.value;
     const sort = sortInput.value;
     const [allNotes, notes] = await Promise.all([
-      fetchNotes(),
-      fetchNotes(query, pinned, category, tag, priority, status, due, sort)
+      fetchNotes('', 'all', '', '', '', '', '', 'all', ''),
+      fetchNotes(query, pinned, category, tag, priority, status, due, archived, sort)
     ]);
     renderCategoryFilterOptions(allNotes);
     renderTagFilterOptions(allNotes);
-    renderNotes(notes, query, pinned, category, tag, priority, status, due);
+    renderNotes(notes, query, pinned, category, tag, priority, status, due, archived);
     setError();
   } catch (error) {
     setError(error.message || 'Failed to load notes');
@@ -363,6 +402,13 @@ notesList.addEventListener('click', async (event) => {
       return;
     }
 
+    if (action === 'toggle-archive') {
+      await apiRequest(`/api/notes/${id}/archive`, { method: 'PATCH' });
+      await loadNotes();
+      setError();
+      return;
+    }
+
     if (action === 'edit') {
       const notes = await fetchNotes(
         searchInput.value.trim(),
@@ -372,6 +418,7 @@ notesList.addEventListener('click', async (event) => {
         priorityFilterInput.value.trim(),
         statusFilterInput.value.trim(),
         dueFilterInput.value.trim(),
+        'all',
         sortInput.value
       );
       const note = notes.find((item) => item.id === id);
@@ -423,6 +470,10 @@ statusFilterInput.addEventListener('change', () => {
 });
 
 dueFilterInput.addEventListener('change', () => {
+  loadNotes();
+});
+
+archivedFilterInput.addEventListener('change', () => {
   loadNotes();
 });
 

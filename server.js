@@ -76,6 +76,14 @@ function normalizeDueFilter(value) {
   return '';
 }
 
+function normalizeArchivedFilter(value) {
+  const normalized = (value || '').toString().trim().toLowerCase();
+  if (normalized === 'true' || normalized === 'false' || normalized === 'all') {
+    return normalized;
+  }
+  return '';
+}
+
 function getTodayDateString() {
   const now = new Date();
   const year = now.getFullYear();
@@ -127,10 +135,12 @@ app.get('/api/notes', async (req, res) => {
     const priority = normalizePriority(req.query.priority);
     const status = normalizeStatus(req.query.status);
     const due = normalizeDueFilter(req.query.due);
+    const archived = normalizeArchivedFilter(req.query.archived);
     const sort = normalizeSort(req.query.sort);
     const hasPriorityFilter = req.query.priority !== undefined;
     const hasStatusFilter = req.query.status !== undefined;
     const hasDueFilter = req.query.due !== undefined;
+    const hasArchivedFilter = req.query.archived !== undefined;
 
     let filteredNotes = notes;
 
@@ -201,6 +211,18 @@ app.get('/api/notes', async (req, res) => {
 
         return true;
       });
+    }
+
+    if (hasArchivedFilter) {
+      if (archived === 'true') {
+        filteredNotes = filteredNotes.filter((note) => note.archived === true);
+      }
+
+      if (archived === 'false') {
+        filteredNotes = filteredNotes.filter((note) => note.archived !== true);
+      }
+    } else {
+      filteredNotes = filteredNotes.filter((note) => note.archived !== true);
     }
 
     filteredNotes = [...filteredNotes].sort((a, b) => {
@@ -286,6 +308,7 @@ app.post('/api/notes', async (req, res) => {
       dueDate: normalizeDueDate(dueDate),
       status: 'active',
       pinned: false,
+      archived: false,
       createdAt: now,
       updatedAt: now
     };
@@ -379,6 +402,31 @@ app.patch('/api/notes/:id/status', async (req, res) => {
     return res.json(notes[index]);
   } catch (error) {
     return res.status(500).json({ message: 'Failed to update note status' });
+  }
+});
+
+app.patch('/api/notes/:id/archive', async (req, res) => {
+  try {
+    const noteId = Number(req.params.id);
+    const notes = await readNotes();
+    const index = notes.findIndex((note) => note.id === noteId);
+
+    if (index === -1) {
+      return res.status(404).json({ message: 'Note not found' });
+    }
+
+    const nextArchived = notes[index].archived !== true;
+
+    notes[index] = {
+      ...notes[index],
+      archived: nextArchived,
+      updatedAt: new Date().toISOString()
+    };
+
+    await writeNotes(notes);
+    return res.json(notes[index]);
+  } catch (error) {
+    return res.status(500).json({ message: 'Failed to archive note' });
   }
 });
 
