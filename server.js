@@ -26,12 +26,24 @@ function normalizeCategory(value) {
   return (value || '').toString().trim();
 }
 
+function normalizeTags(value) {
+  const source = Array.isArray(value) ? value : (value || '').toString().split(',');
+  return Array.from(
+    new Set(
+      source
+        .map((tag) => tag.toString().trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 app.get('/api/notes', async (req, res) => {
   try {
     const notes = await readNotes();
     const query = (req.query.query || '').toString().trim().toLowerCase();
     const pinned = (req.query.pinned || '').toString().trim().toLowerCase();
     const category = normalizeCategory(req.query.category).toLowerCase();
+    const tag = (req.query.tag || '').toString().trim().toLowerCase();
 
     let filteredNotes = notes;
 
@@ -57,6 +69,12 @@ app.get('/api/notes', async (req, res) => {
       );
     }
 
+    if (tag) {
+      filteredNotes = filteredNotes.filter((note) =>
+        normalizeTags(note.tags).some((item) => item.toLowerCase() === tag)
+      );
+    }
+
     return res.json(filteredNotes);
   } catch (error) {
     return res.status(500).json({ message: 'Failed to read notes' });
@@ -65,7 +83,7 @@ app.get('/api/notes', async (req, res) => {
 
 app.post('/api/notes', async (req, res) => {
   try {
-    const { title, content, category } = req.body;
+    const { title, content, category, tags } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -78,6 +96,7 @@ app.post('/api/notes', async (req, res) => {
       title: title.trim(),
       content: content.trim(),
       category: normalizeCategory(category),
+      tags: normalizeTags(tags),
       pinned: false,
       createdAt: now,
       updatedAt: now
@@ -94,7 +113,7 @@ app.post('/api/notes', async (req, res) => {
 app.put('/api/notes/:id', async (req, res) => {
   try {
     const noteId = Number(req.params.id);
-    const { title, content, category } = req.body;
+    const { title, content, category, tags } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -112,6 +131,7 @@ app.put('/api/notes/:id', async (req, res) => {
       title: title.trim(),
       content: content.trim(),
       category: normalizeCategory(category),
+      tags: normalizeTags(tags),
       updatedAt: new Date().toISOString()
     };
 

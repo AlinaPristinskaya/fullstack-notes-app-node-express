@@ -104,6 +104,22 @@ button:hover {
   vertical-align: middle;
 }
 
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+
+.tag-badge {
+  font-size: 12px;
+  color: #4f2a8a;
+  background: #efe7ff;
+  border: 1px solid #d4c3ff;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
 .note-actions {
   display: flex;
   gap: 8px;

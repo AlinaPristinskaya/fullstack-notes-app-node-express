@@ -14,6 +14,7 @@
       <input id="title" type="text" placeholder="Note title" required />
       <textarea id="content" rows="4" placeholder="Write your note..." required></textarea>
       <input id="category" type="text" placeholder="Category (optional)" />
+      <input id="tags" type="text" placeholder="Tags (optional, comma-separated)" />
       <button type="submit" id="submit-btn">Add note</button>
       <button type="button" id="cancel-btn" class="hidden">Cancel edit</button>
     </form>
@@ -29,6 +30,9 @@
         </select>
         <select id="category-filter" aria-label="Filter notes by category">
           <option value="">All categories</option>
+        </select>
+        <select id="tag-filter" aria-label="Filter notes by tag">
+          <option value="">All tags</option>
         </select>
       </div>
       <p id="error-message" class="error-message hidden" role="alert"></p>

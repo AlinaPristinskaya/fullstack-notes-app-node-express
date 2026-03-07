@@ -13,6 +13,8 @@ Node.js + Express full stack notes app with CRUD operations and persistent stora
 - Filter notes by pinned state
 - Organize notes with optional categories
 - Filter notes by category
+- Add comma-separated tags to notes
+- Filter notes by tag
 - Persistent storage via JSON file
 
 ## Tech Stack
@@ -36,6 +38,7 @@ Server runs at `http://localhost:3000`.
 - `GET /api/notes?query=keyword`
 - `GET /api/notes?pinned=true|false`
 - `GET /api/notes?category=Work`
+- `GET /api/notes?tag=urgent`
 - `POST /api/notes`
 - `PUT /api/notes/:id`
 - `PATCH /api/notes/:id/pin`
