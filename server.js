@@ -53,6 +53,37 @@ function normalizeStatus(value) {
   return 'active';
 }
 
+function normalizeDueDate(value) {
+  const normalized = (value || '').toString().trim();
+  if (!normalized) {
+    return '';
+  }
+
+  const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/;
+  if (!dateOnlyPattern.test(normalized)) {
+    return '';
+  }
+
+  return normalized;
+}
+
+function normalizeDueFilter(value) {
+  const normalized = (value || '').toString().trim().toLowerCase();
+  const supported = new Set(['overdue', 'today', 'upcoming', 'none']);
+  if (supported.has(normalized)) {
+    return normalized;
+  }
+  return '';
+}
+
+function getTodayDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function getPriorityRank(priority) {
   if (priority === 'high') {
     return 3;
@@ -75,7 +106,8 @@ function normalizeSort(value) {
     'title_asc',
     'title_desc',
     'priority_desc',
-    'status_desc'
+    'status_desc',
+    'due_asc'
   ]);
 
   if (supported.has(normalized)) {
@@ -94,9 +126,11 @@ app.get('/api/notes', async (req, res) => {
     const tag = (req.query.tag || '').toString().trim().toLowerCase();
     const priority = normalizePriority(req.query.priority);
     const status = normalizeStatus(req.query.status);
+    const due = normalizeDueFilter(req.query.due);
     const sort = normalizeSort(req.query.sort);
     const hasPriorityFilter = req.query.priority !== undefined;
     const hasStatusFilter = req.query.status !== undefined;
+    const hasDueFilter = req.query.due !== undefined;
 
     let filteredNotes = notes;
 
@@ -140,6 +174,35 @@ app.get('/api/notes', async (req, res) => {
       );
     }
 
+    if (hasDueFilter) {
+      const today = getTodayDateString();
+      filteredNotes = filteredNotes.filter((note) => {
+        const dueDate = normalizeDueDate(note.dueDate);
+
+        if (due === 'none') {
+          return !dueDate;
+        }
+
+        if (!dueDate) {
+          return false;
+        }
+
+        if (due === 'overdue') {
+          return dueDate < today;
+        }
+
+        if (due === 'today') {
+          return dueDate === today;
+        }
+
+        if (due === 'upcoming') {
+          return dueDate > today;
+        }
+
+        return true;
+      });
+    }
+
     filteredNotes = [...filteredNotes].sort((a, b) => {
       if (sort === 'updated_asc') {
         return new Date(a.updatedAt) - new Date(b.updatedAt);
@@ -177,6 +240,23 @@ app.get('/api/notes', async (req, res) => {
         }
       }
 
+      if (sort === 'due_asc') {
+        const aDue = normalizeDueDate(a.dueDate);
+        const bDue = normalizeDueDate(b.dueDate);
+
+        if (aDue && bDue && aDue !== bDue) {
+          return aDue.localeCompare(bDue);
+        }
+
+        if (!aDue && bDue) {
+          return 1;
+        }
+
+        if (aDue && !bDue) {
+          return -1;
+        }
+      }
+
       return new Date(b.updatedAt) - new Date(a.updatedAt);
     });
 
@@ -188,7 +268,7 @@ app.get('/api/notes', async (req, res) => {
 
 app.post('/api/notes', async (req, res) => {
   try {
-    const { title, content, category, tags, priority } = req.body;
+    const { title, content, category, tags, priority, dueDate } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -203,6 +283,7 @@ app.post('/api/notes', async (req, res) => {
       category: normalizeCategory(category),
       tags: normalizeTags(tags),
       priority: normalizePriority(priority),
+      dueDate: normalizeDueDate(dueDate),
       status: 'active',
       pinned: false,
       createdAt: now,
@@ -220,7 +301,7 @@ app.post('/api/notes', async (req, res) => {
 app.put('/api/notes/:id', async (req, res) => {
   try {
     const noteId = Number(req.params.id);
-    const { title, content, category, tags, priority } = req.body;
+    const { title, content, category, tags, priority, dueDate } = req.body;
 
     if (!title || !content) {
       return res.status(400).json({ message: 'Title and content are required' });
@@ -240,6 +321,7 @@ app.put('/api/notes/:id', async (req, res) => {
       category: normalizeCategory(category),
       tags: normalizeTags(tags),
       priority: normalizePriority(priority),
+      dueDate: normalizeDueDate(dueDate),
       updatedAt: new Date().toISOString()
     };
 

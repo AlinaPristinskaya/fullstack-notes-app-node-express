@@ -3,6 +3,7 @@ const titleInput = document.getElementById('title');
 const contentInput = document.getElementById('content');
 const categoryInput = document.getElementById('category');
 const tagsInput = document.getElementById('tags');
+const dueDateInput = document.getElementById('due-date');
 const priorityInput = document.getElementById('priority');
 const searchInput = document.getElementById('search');
 const pinnedFilterInput = document.getElementById('pinned-filter');
@@ -10,6 +11,7 @@ const categoryFilterInput = document.getElementById('category-filter');
 const tagFilterInput = document.getElementById('tag-filter');
 const priorityFilterInput = document.getElementById('priority-filter');
 const statusFilterInput = document.getElementById('status-filter');
+const dueFilterInput = document.getElementById('due-filter');
 const sortInput = document.getElementById('sort');
 const errorMessage = document.getElementById('error-message');
 const notesList = document.getElementById('notes-list');
@@ -40,6 +42,7 @@ async function fetchNotes(
   tag = '',
   priority = '',
   status = '',
+  due = '',
   sort = ''
 ) {
   const params = new URLSearchParams();
@@ -67,6 +70,10 @@ async function fetchNotes(
     params.set('status', status);
   }
 
+  if (due) {
+    params.set('due', due);
+  }
+
   if (sort) {
     params.set('sort', sort);
   }
@@ -87,7 +94,7 @@ function setError(message = '') {
   errorMessage.classList.remove('hidden');
 }
 
-function getEmptyState(query = '', pinned = 'all', category = '', tag = '', priority = '', status = '') {
+function getEmptyState(query = '', pinned = 'all', category = '', tag = '', priority = '', status = '', due = '') {
   if (query) {
     return 'No notes match your search.';
   }
@@ -116,14 +123,61 @@ function getEmptyState(query = '', pinned = 'all', category = '', tag = '', prio
     return `No ${status} notes found.`;
   }
 
+  if (due === 'overdue') {
+    return 'No overdue notes found.';
+  }
+
+  if (due === 'today') {
+    return 'No notes due today.';
+  }
+
+  if (due === 'upcoming') {
+    return 'No upcoming notes found.';
+  }
+
+  if (due === 'none') {
+    return 'No notes without due dates.';
+  }
+
   return 'No notes yet.';
 }
 
-function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '', priority = '', status = '') {
+function formatDueDate(value) {
+  if (!value) {
+    return '';
+  }
+  const parsed = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    return '';
+  }
+  return parsed.toLocaleDateString();
+}
+
+function getDueStateClass(value) {
+  if (!value) {
+    return '';
+  }
+
+  const today = new Date();
+  const localToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const due = new Date(`${value}T00:00:00`);
+
+  if (due < localToday) {
+    return 'due-overdue';
+  }
+
+  if (due.getTime() === localToday.getTime()) {
+    return 'due-today';
+  }
+
+  return 'due-upcoming';
+}
+
+function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '', priority = '', status = '', due = '') {
   notesList.innerHTML = '';
 
   if (notes.length === 0) {
-    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority, status)}</li>`;
+    notesList.innerHTML = `<li>${getEmptyState(query, pinned, category, tag, priority, status, due)}</li>`;
     return;
   }
 
@@ -137,11 +191,15 @@ function renderNotes(notes, query = '', pinned = 'all', category = '', tag = '',
       const statusLabel = noteStatus === 'completed'
         ? '<span class="status-badge status-completed">Completed</span>'
         : '<span class="status-badge status-active">Active</span>';
+      const dueClass = getDueStateClass(note.dueDate);
+      const dueLabel = note.dueDate
+        ? `<span class="due-badge ${dueClass}">Due ${formatDueDate(note.dueDate)}</span>`
+        : '';
       const tagBadges = (note.tags || [])
         .map((item) => `<span class="tag-badge">#${item}</span>`)
         .join('');
       li.innerHTML = `
-        <h3>${note.title}${priorityLabel}${statusLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
+        <h3>${note.title}${priorityLabel}${statusLabel}${dueLabel}${note.pinned ? ' <span class="pin-badge">Pinned</span>' : ''}${categoryLabel}</h3>
         ${tagBadges ? `<div class="tag-list">${tagBadges}</div>` : ''}
         <p>${note.content}</p>
         <small>Updated: ${new Date(note.updatedAt).toLocaleString()}</small>
@@ -216,14 +274,15 @@ async function loadNotes() {
     const tag = tagFilterInput.value.trim();
     const priority = priorityFilterInput.value.trim();
     const status = statusFilterInput.value.trim();
+    const due = dueFilterInput.value.trim();
     const sort = sortInput.value;
     const [allNotes, notes] = await Promise.all([
       fetchNotes(),
-      fetchNotes(query, pinned, category, tag, priority, status, sort)
+      fetchNotes(query, pinned, category, tag, priority, status, due, sort)
     ]);
     renderCategoryFilterOptions(allNotes);
     renderTagFilterOptions(allNotes);
-    renderNotes(notes, query, pinned, category, tag, priority, status);
+    renderNotes(notes, query, pinned, category, tag, priority, status, due);
     setError();
   } catch (error) {
     setError(error.message || 'Failed to load notes');
@@ -238,6 +297,7 @@ form.addEventListener('submit', async (event) => {
     content: contentInput.value.trim(),
     category: categoryInput.value.trim(),
     tags: tagsInput.value.trim(),
+    dueDate: dueDateInput.value,
     priority: priorityInput.value
   };
 
@@ -311,6 +371,7 @@ notesList.addEventListener('click', async (event) => {
         tagFilterInput.value.trim(),
         priorityFilterInput.value.trim(),
         statusFilterInput.value.trim(),
+        dueFilterInput.value.trim(),
         sortInput.value
       );
       const note = notes.find((item) => item.id === id);
@@ -323,6 +384,7 @@ notesList.addEventListener('click', async (event) => {
       contentInput.value = note.content;
       categoryInput.value = note.category || '';
       tagsInput.value = (note.tags || []).join(', ');
+      dueDateInput.value = note.dueDate || '';
       priorityInput.value = note.priority || 'medium';
       submitBtn.textContent = 'Save changes';
       cancelBtn.classList.remove('hidden');
@@ -357,6 +419,10 @@ priorityFilterInput.addEventListener('change', () => {
 });
 
 statusFilterInput.addEventListener('change', () => {
+  loadNotes();
+});
+
+dueFilterInput.addEventListener('change', () => {
   loadNotes();
 });
 

@@ -158,6 +158,33 @@ button:hover {
   border-color: #86efac;
 }
 
+.due-badge {
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+
+.due-overdue {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.due-today {
+  color: #9a3412;
+  background: #ffedd5;
+  border-color: #fdba74;
+}
+
+.due-upcoming {
+  color: #1e3a8a;
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
 .tag-list {
   display: flex;
   flex-wrap: wrap;
