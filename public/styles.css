@@ -104,6 +104,33 @@ button:hover {
   vertical-align: middle;
 }
 
+.priority-badge {
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border: 1px solid transparent;
+}
+
+.priority-high {
+  color: #7f1d1d;
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.priority-medium {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.priority-low {
+  color: #065f46;
+  background: #d1fae5;
+  border-color: #6ee7b7;
+}
+
 .tag-list {
   display: flex;
   flex-wrap: wrap;
